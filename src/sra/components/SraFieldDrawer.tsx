@@ -70,8 +70,10 @@ function MapRecenterController({
   triggerKey: number;
 }) {
   const map = useMap();
+  const lastHandledKeyRef = useRef<number>(0);
   useEffect(() => {
-    if (triggerKey > 0) {
+    if (triggerKey > 0 && triggerKey !== lastHandledKeyRef.current) {
+      lastHandledKeyRef.current = triggerKey;
       map.flyTo([targetCenter.lat, targetCenter.lng], 17, { duration: 0.8 });
     }
   }, [triggerKey, targetCenter.lat, targetCenter.lng, map]);
