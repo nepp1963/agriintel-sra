@@ -101,6 +101,11 @@ export const SraFieldDrawer: React.FC<SraFieldDrawerProps> = ({
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
 
+  // Active parcel ID tracked for linking field observations cleanly to sra_parcels
+  const [activeParcelId, setActiveParcelId] = useState<string | null>(
+    existingParcels[0]?.parcelId ?? null
+  );
+
   // Live Interactive Boundary Coordinates
   const [coords, setCoords] = useState<LatLngPoint[]>([
     { lat: baseLat - 0.002, lng: baseLng - 0.0025 },
@@ -323,6 +328,9 @@ export const SraFieldDrawer: React.FC<SraFieldDrawerProps> = ({
         }
 
         setCoords(loadedCoords);
+        if (typeof parsed.parcelId === 'string' && parsed.parcelId.trim()) {
+          setActiveParcelId(parsed.parcelId.trim());
+        }
         if (typeof parsed.millDistrictCode === 'string') {
           setMillDistrictCode(parsed.millDistrictCode);
         }
@@ -399,17 +407,28 @@ export const SraFieldDrawer: React.FC<SraFieldDrawerProps> = ({
       updatedAt: new Date().toISOString(),
     });
 
+    setActiveParcelId(parcelId);
     setPlanterName('');
     setRsbsaId('');
     setSidaBlockFarmId('');
     setNotes('');
     await refreshCounts();
     setStatusMessage(
-      `Saved parcel (${computedHa.toFixed(4)} ha, ${coords.length} vertices) to offline queue.`
+      `Saved parcel ${parcelId} (${computedHa.toFixed(4)} ha, ${coords.length} vertices) to offline queue.`
     );
   };
 
   const handleSaveObservationOffline = async () => {
+    const resolvedParcelId =
+      activeParcelId || overlaps[0]?.parcelId || existingParcels[0]?.parcelId;
+
+    if (!resolvedParcelId) {
+      setStatusMessage(
+        'Save a parcel boundary first (or select an existing parcel) before logging a field observation for sync.'
+      );
+      return;
+    }
+
     const obsId =
       typeof crypto !== 'undefined' && crypto.randomUUID
         ? crypto.randomUUID()
@@ -417,7 +436,7 @@ export const SraFieldDrawer: React.FC<SraFieldDrawerProps> = ({
 
     await saveOfflineObservation({
       observationId: obsId,
-      parcelId: 'active-mapped-parcel',
+      parcelId: resolvedParcelId,
       millDistrictCode,
       issueType,
       notes: notes.trim() || `Field check: ${issueType}`,
@@ -431,7 +450,7 @@ export const SraFieldDrawer: React.FC<SraFieldDrawerProps> = ({
     setNotes('');
     await refreshCounts();
     setStatusMessage(
-      `Logged "${issueType}" field observation at (${centroid.lat.toFixed(4)}, ${centroid.lng.toFixed(4)}).`
+      `Logged "${issueType}" field observation for parcel ${resolvedParcelId} at (${centroid.lat.toFixed(4)}, ${centroid.lng.toFixed(4)}).`
     );
   };
 
@@ -781,9 +800,14 @@ export const SraFieldDrawer: React.FC<SraFieldDrawerProps> = ({
 
       {/* Field Pest & Stress Observation Card */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 text-xs">
-        <h3 className="text-sm font-semibold text-white">
-          2. Field Pest / Stress Ground-Truth Log
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-white">
+            2. Field Pest / Stress Ground-Truth Log
+          </h3>
+          <span className="text-[11px] font-mono text-slate-400">
+            Target Parcel: {activeParcelId || overlaps[0]?.parcelId || existingParcels[0]?.parcelId || 'None (save parcel first)'}
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-slate-400 mb-1">Condition / Pest Flag</label>
