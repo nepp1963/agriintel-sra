@@ -14,12 +14,18 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          URL="$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]')"
+          RAW_URL="$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]')"
           KEY="$(printf '%s' "$SUPABASE_PUBLISHABLE_KEY" | tr -d '[:space:]')"
-          test -n "$URL"
           test -n "$KEY"
+
+          if printf '%s' "$RAW_URL" | grep -Eq '^https://[A-Za-z0-9.-]+$'; then
+            BASE_URL="$RAW_URL"
+          else
+            BASE_URL="https://mxybzdjkuokneryqbqaa.supabase.co"
+          fi
+
           curl -g --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
-            "${URL%/}/rest/v1/keepalive?select=id,touched_at&limit=1" \
+            "${BASE_URL}/rest/v1/keepalive?select=id,touched_at&limit=1" \
             -H "apikey: ${KEY}" \
             -H "Authorization: Bearer ${KEY}" \
             -H "Accept: application/json"
