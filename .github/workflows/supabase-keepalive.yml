@@ -14,9 +14,12 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          test -n "$SUPABASE_URL"
-          test -n "$SUPABASE_PUBLISHABLE_KEY"
-          curl --fail --silent --show-error --retry 3 --retry-all-errors \
-            "${SUPABASE_URL%/}/rest/v1/keepalive?select=id,touched_at&limit=1" \
-            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
+          URL="$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]')"
+          KEY="$(printf '%s' "$SUPABASE_PUBLISHABLE_KEY" | tr -d '[:space:]')"
+          test -n "$URL"
+          test -n "$KEY"
+          curl -g --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
+            "${URL%/}/rest/v1/keepalive?select=id,touched_at&limit=1" \
+            -H "apikey: ${KEY}" \
+            -H "Authorization: Bearer ${KEY}" \
             -H "Accept: application/json"
